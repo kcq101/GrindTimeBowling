@@ -108,7 +108,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
         <button class="go" id="startBtn">Start game</button>
         <button class="ghost" id="fsBtn">Full screen</button>
       </div>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v7</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v8</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -144,7 +144,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
 {
 const $ = s => document.querySelector(s);
 /* Google Cast: paste the Application ID from the Cast Developer Console here */
-const CAST_APP_ID = '';
+const CAST_APP_ID = '7D7E48E1';
 const CAST_NS = 'urn:x-cast:com.grindtime.bowling';
 const TV_MODE = new URLSearchParams(location.search).has('tv');   // running on the Google TV as the Cast receiver
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
