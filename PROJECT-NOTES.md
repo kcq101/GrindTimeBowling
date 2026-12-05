@@ -25,7 +25,7 @@ Wii-style bowling. The game shows on the TV, and phones are the controllers. Bui
 - `index.html`: TV screen. three.js r128 (cdnjs) plus bloom post-processing (jsdelivr `three@0.128.0/examples/js`), 2D pin physics, 10-frame scoring, PeerJS host, lobby with QR code, Cast sender and receiver code. `CAST_APP_ID` is set near the top.
 - `play.html`: phone controller. Join, ◀ ▶ move, angle buttons, mini lane (drag to move), red pad for swinging or flicking, and throw settings (Swing/Flick, swing power, flip hook).
 - `alley.jpg`: Kevin's GrindTime alley reference image, used as the lobby background.
-- Version label: `v16` (lobby fine print); `play.html` header shows `v9`.
+- Version label: `v17` (lobby fine print); `play.html` header shows `v9`.
 
 ## How it works
 - **Phones ↔ TV:** PeerJS (WebRTC data channels through the free 0.peerjs.com signaling server). The TV is peer `glenlanes-<code>`.
@@ -36,7 +36,7 @@ Wii-style bowling. The game shows on the TV, and phones are the controllers. Bui
 
 ## Graphics modes
 - **Full** (phone or laptop): bloom glow, 14 lights, soft shadows, reflections of the neighbor pins.
-- **Clean Wii-style look** (used with lite; preview it anywhere with `?clean`): bright cream walls with blue lower panels and red/white stripes, flat ceiling light discs, a bold red GRINDTIME sign, white number bar (6, 7 in red, 8), blue kickbacks, light maple lanes, no tone mapping (brand colors converted from sRGB). Replaced the neon/brick decor on the TV because fine detail went blurry at the TV's resolution.
+- **Clean Wii-style look** (used with lite; preview it anywhere with `?clean`): no sign (Kevin dropped it). Deep navy upper walls with wall badges, warm wood wainscot with red and gold stripes, a dark ceiling with warm light discs, a near-black pinsetter backdrop for pin contrast, a dark number bar (6, 7 in red, 8) with marquee bulbs, gray dividers, light maple lanes, no tone mapping (brand colors converted from sRGB). Kevin found the first bright-white version too antiseptic.
 - **Lite** (`?tv=1` on the Google TV, or `?lite` anywhere): Phong/Lambert shading, 3 lights, no bloom, shadows or lane reflections, 3 lanes (6–8), no wall photos or ducts, softer board lines, MSAA.
 - **Kevin's Google TV:** gives web apps a 959×539 screen at 2× pixel density and caps at about 30 fps. With v15 it settles at about 1225×688, 30 fps. The TV's resolution probe steps up, keeps a step if fps holds, and remembers the ceiling where it got too slow. A readout line shows at the bottom left on the TV.
 - Both modes adjust resolution automatically: sharpness drops when frames run slow (over ~21 ms) and rises with headroom (lite tops out at 1.5×).
