@@ -1,4 +1,4 @@
-# Glen Lanes
+# GrindTime Bowling
 
 Wii-style bowling for the TV. Your phone is the controller.
 
