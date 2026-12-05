@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#13403f">
+<title>Glen Lanes Controller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=Barlow:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* Glen Lanes - phone controller */
+:root{--red:#e23b3f;--cream:#f8efdc;--teal:#13403f;--teal2:#0c2a29;--mustard:#f4b43c;--ink:#1b1613}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--teal2);color:var(--cream);font:17px/1.4 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);display:flex;flex-direction:column;min-height:100%}
+.disp{font-family:"Bowlby One SC",Impact,sans-serif;font-weight:400;letter-spacing:.02em}
+header{display:flex;align-items:center;gap:10px;padding:12px 0}
+header b{font-family:"Bowlby One SC",Impact,sans-serif;font-weight:400;font-size:22px;text-shadow:0 3px 0 var(--red)}
+#room{margin-left:auto;font-weight:800;letter-spacing:.12em;opacity:.8}
+#dot{width:11px;height:11px;border-radius:50%;background:#777}
+#dot.on{background:#38d07c}#dot.wait{background:var(--mustard)}
+section{display:none;flex:1;flex-direction:column;gap:14px}
+section.on{display:flex}
+h2{margin:6px 0 0;font-size:30px;line-height:1.05}
+p{margin:0}
+input{font:inherit;font-size:20px;width:100%;padding:14px;border-radius:12px;border:2px solid transparent;background:var(--cream);color:var(--ink);-webkit-user-select:text;user-select:text}
+input:focus{outline:none;border-color:var(--mustard)}
+label{font-weight:600;font-size:15px;opacity:.85}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:52px;padding:12px 18px;font-weight:800;font-size:20px;touch-action:manipulation}
+.go{background:var(--red);color:#fff;box-shadow:0 5px 0 #8e1f22}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #8e1f22}
+.ghost{background:rgba(248,239,220,.12);color:var(--cream)}
+.note{font-size:14px;opacity:.7}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--teal);padding:8px 14px;border-radius:30px;font-weight:600}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);background:var(--cream);color:var(--ink);padding:14px 16px;border-radius:12px;font-weight:800;font-size:20px;text-align:center;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><i id="dot"></i><b>Glen Lanes</b><span id="room"></span></header>
+
+<section id="join" class="on">
+  <h2 class="disp">Grab a ball</h2>
+  <div id="codeWrap"><label for="code">Code on the TV</label><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></div>
+  <div><label for="name">Your name</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="Kevin"></div>
+  <button class="go" id="joinBtn">Join</button>
+  <p class="note">Your phone will ask to use motion sensors. Allow it, so your swing works. Hold on tight, or use a wrist strap if your case has one.</p>
+</section>
+
+<section id="lobby">
+  <h2 class="disp">You’re in!</h2>
+  <p>Players</p>
+  <div class="chips" id="lplayers"></div>
+  <button class="go" id="startBtn">Start game</button>
+  <p class="note">Anyone can start once everyone has joined.</p>
+</section>
+
+<section id="wait">
+  <h2 class="disp" id="waitTitle">Mike is up</h2>
+  <p id="waitSub"></p>
+  <canvas id="miniW" style="width:100%;height:46vh"></canvas>
+  <p id="lastW" class="note"></p>
+</section>
+
+<style>
+#turn{gap:10px}
+.st{display:flex;justify-content:space-between;align-items:baseline}
+.st b{font-family:"Bowlby One SC",Impact,sans-serif;font-weight:400;font-size:26px;color:var(--mustard)}
+.aimrow{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:12px;align-items:stretch}
+#mini{width:100%;height:100%;min-height:150px;border-radius:10px}
+.adj{display:grid;gap:8px;align-content:start}
+.adj label{font-size:13px;text-align:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair button{min-height:48px;padding:0;font-size:22px;background:var(--teal);color:var(--cream)}
+.pair button:active{background:var(--mustard);color:var(--ink)}
+#grip{position:relative;margin:4px auto 0;width:min(64vw,300px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6a6d,var(--red) 55%,#8e1f22);color:#fff;box-shadow:0 10px 0 #6b1517,0 18px 40px rgba(0,0,0,.45);display:grid;place-items:center;text-align:center;touch-action:none;font-family:"Bowlby One SC",Impact,sans-serif;font-size:30px;line-height:1.05}
+#grip small{display:block;font-family:Barlow,sans-serif;font-weight:600;font-size:15px;opacity:.9;margin-top:6px}
+#grip.held{transform:translateY(6px) scale(.97);box-shadow:0 4px 0 #6b1517,0 0 0 8px rgba(244,180,60,.55);background:radial-gradient(circle at 35% 30%,#ffd27a,var(--mustard) 55%,#b07a12);color:var(--ink)}
+#grip.flick{border-radius:24px;aspect-ratio:auto;height:min(40vh,300px);width:100%}
+#lastT{text-align:center;min-height:22px}
+details{background:rgba(248,239,220,.07);border-radius:12px;padding:6px 12px}
+summary{font-weight:600;padding:8px 0;cursor:pointer}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.seg{display:flex;background:var(--teal);border-radius:10px;padding:3px}
+.seg button{min-height:40px;font-size:16px;padding:6px 14px;background:none;color:var(--cream)}
+.seg button.sel{background:var(--cream);color:var(--ink)}
+input[type=range]{width:150px;padding:0;background:none;accent-color:var(--mustard)}
+input[type=checkbox]{width:26px;height:26px;accent-color:var(--mustard)}
+</style>
+<section id="turn">
+  <div class="st"><b>Your turn</b><span id="fb">Frame 1 · Ball 1</span></div>
+  <div class="aimrow">
+    <canvas id="mini"></canvas>
+    <div class="adj">
+      <label>Move</label>
+      <div class="pair"><button data-k="x" data-s="-1" aria-label="Move left">◀</button><button data-k="x" data-s="1" aria-label="Move right">▶</button></div>
+      <label>Angle</label>
+      <div class="pair"><button data-k="a" data-s="-1" aria-label="Angle left">↖</button><button data-k="a" data-s="1" aria-label="Angle right">↗</button></div>
+      <button class="ghost" id="center" style="min-height:40px;font-size:15px">Center</button>
+    </div>
+  </div>
+  <div id="grip">HOLD<small id="gripSub">swing · let go</small></div>
+  <p id="lastT" class="note"></p>
+  <details>
+    <summary>Throw settings</summary>
+    <div class="opt"><span>Throw with</span><div class="seg"><button data-m="swing">Swing</button><button data-m="flick">Flick</button></div></div>
+    <div class="opt"><label for="pw">Swing power</label><input type="range" id="pw" min="0.7" max="1.4" step="0.05"></div>
+    <div class="opt"><label for="flip">Flip hook direction</label><input type="checkbox" id="flip"></div>
+    <p class="note">Twist your wrist as you let go to hook the ball. If it hooks the wrong way, flip it here.</p>
+  </details>
+</section>
+
+<section id="over">
+  <h2 class="disp" id="overT">Game over</h2>
+  <div id="stand"></div>
+  <button class="go" id="againBtn">Play again</button>
+</section>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}}, save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const qs=new URLSearchParams(location.search);
+let code=(qs.get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+let cid=load('glen-cid'); if(!cid){ cid=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now()); save('glen-cid',cid); }
+let set={mode:'swing',flip:false,power:1}; try{ Object.assign(set,JSON.parse(load('glen-set')||'{}')); }catch(e){}
+let peer=null, conn=null, st=null, aim={x:0,a:0}, motionOK=false, gotMotion=false, wake=null, pending=null, retryT=null;
+const buf=[];
+
+$('#code').value=code; if(code) $('#codeWrap').style.display='none';
+$('#name').value=load('glen-name')||'';
+$('#room').textContent=code;
+
+function show(id){ $$('section').forEach(s=>s.classList.toggle('on',s.id===id)); }
+let toastT=0; function toast(t,ms=1800){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),ms); }
+function dot(s){ $('#dot').className=s; }
+
+/* ---- motion: keep the last second of gyro + gravity samples */
+function onMotion(e){
+  const r=e.rotationRate, g=e.accelerationIncludingGravity; if(!r) return;
+  const now=performance.now(), wx=r.beta||0, wy=r.gamma||0, wz=r.alpha||0;
+  if(wx||wy||wz) gotMotion=true;
+  buf.push({t:now,m:Math.hypot(wx,wy,wz),wx,wy,wz,ax:g?g.x||0:0,ay:g?g.y||0:0,az:g?g.z||0:0});
+  while(buf.length&&buf[0].t<now-1200) buf.shift();
+}
+function mode(){ return set.mode==='swing'&&motionOK&&gotMotion?'swing':'flick'; }
+
+/* ---- join & connection */
+$('#joinBtn').onclick=async()=>{
+  const name=$('#name').value.replace(/\s+/g,' ').trim().slice(0,12)||'Player';
+  code=($('#code').value||code).toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+  if(code.length!==4){ toast('Enter the 4-letter code from the TV'); return; }
+  save('glen-name',name); $('#room').textContent=code;
+  try{
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function') motionOK=(await DeviceMotionEvent.requestPermission())==='granted';
+    else motionOK=typeof DeviceMotionEvent!=='undefined';
+  }catch(e){ motionOK=false; }
+  addEventListener('devicemotion',onMotion);
+  setTimeout(()=>{ if(set.mode==='swing'&&!gotMotion) toast('Motion sensors are off, so flick to throw',3000); renderTurn(); },1600);
+  keepAwake();
+  connect();
+  toast('Connecting…');
+};
+async function keepAwake(){ try{ if(navigator.wakeLock&&!wake){ wake=await navigator.wakeLock.request('screen'); wake.addEventListener('release',()=>wake=null); } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ keepAwake(); if(code&&(!conn||!conn.open)) connect(); } });
+
+function connect(){
+  if(typeof Peer==='undefined'){ toast('Couldn’t load. Check your connection.'); return; }
+  dot('wait');
+  if(!peer||peer.destroyed){
+    peer=new Peer();
+    peer.on('open',openConn);
+    peer.on('disconnected',()=>{ try{ peer.reconnect(); }catch(e){} });
+    peer.on('error',e=>{
+      if(e.type==='peer-unavailable'){ dot(''); show('join'); $('#codeWrap').style.display=''; toast(`No TV found for ${code}. Check the code.`,3000); }
+      else retry();
+    });
+  } else if(peer.open) openConn();
+}
+function openConn(){
+  if(conn){ try{conn.close()}catch(e){} }
+  conn=peer.connect('glenlanes-'+code.toLowerCase(),{reliable:true});
+  conn.on('open',()=>{ dot('on'); conn.send({t:'hello',name:load('glen-name')||'Player',cid}); });
+  conn.on('data',onData);
+  conn.on('close',()=>{ dot('wait'); retry(); });
+  conn.on('error',retry);
+}
+function retry(){ if(retryT) return; retryT=setTimeout(()=>{ retryT=null; if(!conn||!conn.open) connect(); },2000); }
+function send(m){ if(conn&&conn.open){ try{conn.send(m)}catch(e){} } }
+
+/* ---- messages from the TV */
+let wasYou=false;
+function onData(m){
+  if(!m||typeof m!=='object') return;
+  if(m.t==='state'){ st=m; render(); }
+  else if(m.t==='result') toast(String(m.text||''),2000);
+  else if(m.t==='info'){ const t=`Last throw: ${m.mph} mph · ${m.hook}`; $('#lastT').textContent=t; $('#lastW').textContent=t; }
+  else if(m.t==='full') toast('That lane is full (6 players)',3000);
+}
+function render(){
+  if(!st) return;
+  if(st.phase==='lobby'){ show('lobby'); $('#lplayers').innerHTML=''; st.players.forEach(n=>{ const c=document.createElement('span'); c.className='chip'; c.textContent=n; $('#lplayers').appendChild(c); }); wasYou=false; return; }
+  if(st.phase==='over'){
+    show('over'); const box=$('#stand'); box.innerHTML='';
+    (st.standings||[]).forEach(([n,s],i)=>{ const r=document.createElement('p'); r.style.fontSize='22px'; r.textContent=`${i+1}. ${n} — ${s}`; box.appendChild(r); });
+    $('#overT').textContent=st.standings&&st.standings.length>1?`${st.standings[0][0]} wins!`:'Game over';
+    wasYou=false; return;
+  }
+  if(!st.inGame){ show('wait'); $('#waitTitle').textContent='Next game'; $('#waitSub').textContent='You’ll be in when this game ends.'; drawMini($('#miniW')); return; }
+  if(st.you){
+    if(!wasYou&&st.aim){ aim={x:+st.aim.x||0,a:+st.aim.a||0}; }
+    show('turn'); $('#fb').textContent=`Frame ${st.frame} · Ball ${st.ball}`; renderTurn(); drawMini($('#mini'));
+    if(!wasYou&&navigator.vibrate) navigator.vibrate(60);
+    wasYou=true; sendAim(true);
+  } else {
+    wasYou=false; pending=null;
+    show('wait'); $('#waitTitle').textContent=st.phase==='aim'?`${st.upName} is up`:`${st.upName} is bowling…`;
+    $('#waitSub').textContent=`Frame ${st.frame} · your score ${st.total}`; drawMini($('#miniW'));
+  }
+}
+
+/* ---- aiming */
+let aimT=0;
+function sendAim(now){ const t=performance.now(); if(!now&&t-aimT<60) return; aimT=t; send({t:'aim',x:aim.x,a:aim.a}); }
+function nudge(k,s){ if(k==='x') aim.x=clamp(+(aim.x+s*0.0271).toFixed(4),-0.42,0.42); else aim.a=clamp(+(aim.a+s*0.5).toFixed(2),-6,6); drawMini($('#mini')); sendAim(); }
+$$('.pair button').forEach(b=>{
+  let iv=0, to=0; const k=b.dataset.k, s=+b.dataset.s;
+  const stop=()=>{ clearTimeout(to); clearInterval(iv); };
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); nudge(k,s); to=setTimeout(()=>iv=setInterval(()=>nudge(k,s),90),320); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));
+});
+$('#center').onclick=()=>{ aim={x:0,a:0}; drawMini($('#mini')); sendAim(true); };
+
+function drawMini(c){
+  const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1; if(!r.width) return;
+  c.width=r.width*dpr; c.height=r.height*dpr; const g=c.getContext('2d'); g.scale(dpr,dpr);
+  const w=r.width, h=r.height, lw=Math.min(w*0.62,h*0.34), lx=(w-lw)/2, s=lw/1.054;
+  g.fillStyle='#0a1f1e'; g.fillRect(0,0,w,h);
+  g.fillStyle='#2b3034'; g.fillRect(lx-0.235*s*0.6,0,lw+0.47*s*0.6,h);
+  const grd=g.createLinearGradient(0,0,0,h); grd.addColorStop(0,'#c9a06a'); grd.addColorStop(1,'#e8cc9c'); g.fillStyle=grd; g.fillRect(lx,0,lw,h);
+  const top=h*0.08, D=d=>top+(1-d/18.3)*(h*0.8);      // far end compressed
+  const pinsUp=st&&st.pins?st.pins:Array(10).fill(true);
+  const P=[[0,0],[-1,1],[1,1],[-2,2],[0,2],[2,2],[-3,3],[-1,3],[1,3],[3,3]];
+  P.forEach(([c2,rw],i)=>{ const x=w/2+c2*0.1524*s, y=top+ (3-rw)*0.264*s*0.9; g.beginPath(); g.arc(x,y,Math.max(3,0.06*s*1.2),0,7); g.fillStyle=pinsUp[i]?'#fbf7ee':'rgba(0,0,0,.18)'; g.fill(); if(pinsUp[i]){ g.strokeStyle='#e23b3f'; g.lineWidth=1.5; g.stroke(); } });
+  const bx=w/2+aim.x*s, by=h-18, th=aim.a*Math.PI/180, L=h*0.62;
+  g.strokeStyle='rgba(244,180,60,.95)'; g.setLineDash([7,6]); g.lineWidth=3; g.beginPath(); g.moveTo(bx,by); g.lineTo(bx+Math.sin(th)*L*2.2,by-Math.cos(th)*L); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.arc(bx,by,Math.max(7,0.108*s),0,7); g.fillStyle='#1d4fd6'; g.fill();
+}
+addEventListener('resize',()=>{ if(st) render(); });
+
+/* ---- settings */
+function renderTurn(){
+  const m=mode(), grip=$('#grip');
+  grip.classList.toggle('flick',m==='flick');
+  grip.firstChild.nodeValue=m==='swing'?'HOLD':'FLICK UP';
+  $('#gripSub').textContent=m==='swing'?'swing · let go':'curve your finger to hook';
+  $$('.seg button').forEach(b=>b.classList.toggle('sel',b.dataset.m===set.mode));
+  $('#pw').value=set.power; $('#flip').checked=set.flip;
+}
+$$('.seg button').forEach(b=>b.onclick=()=>{ set.mode=b.dataset.m; save('glen-set',JSON.stringify(set)); if(set.mode==='swing'&&!(motionOK&&gotMotion)) toast('Motion sensors aren’t on. Rejoin and tap Allow.',3000); renderTurn(); });
+$('#pw').oninput=e=>{ set.power=+e.target.value; save('glen-set',JSON.stringify(set)); };
+$('#flip').onchange=e=>{ set.flip=e.target.checked; save('glen-set',JSON.stringify(set)); };
+
+/* ---- the throw */
+const grip=$('#grip'); let gripT=0, track=[];
+grip.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!st||!st.you||pending) return; grip.setPointerCapture(e.pointerId); gripT=performance.now(); track=[{x:e.clientX,y:e.clientY,t:gripT}]; grip.classList.add('held'); });
+grip.addEventListener('pointermove',e=>{ if(gripT) track.push({x:e.clientX,y:e.clientY,t:performance.now()}); });
+grip.addEventListener('pointercancel',()=>{ gripT=0; grip.classList.remove('held'); });
+grip.addEventListener('pointerup',()=>{ if(!gripT) return; const t0=gripT; gripT=0; grip.classList.remove('held'); mode()==='swing'?releaseSwing(t0):releaseFlick(); });
+grip.addEventListener('contextmenu',e=>e.preventDefault());
+
+function releaseSwing(t0){
+  const now=performance.now();
+  if(now-t0<300){ toast('Keep holding through the whole swing'); return; }
+  const recent=buf.filter(s=>s.t>=now-220), tw=buf.filter(s=>s.t>=now-200), gv=buf.filter(s=>s.t>=now-120);
+  let peak=0; for(const s of recent) peak=Math.max(peak,s.m);
+  const unit=peak>0&&peak<15?57.3:1; peak*=unit;                       // some browsers report rad/s
+  if(peak<110){ toast('Swing harder, and let go as your arm comes forward',2400); return; }
+  // twist = rotation around the forearm; at the bottom of the swing the forearm lines up with gravity + swing pull
+  let ax=0,ay=0,az=0; for(const s of gv){ ax+=s.ax; ay+=s.ay; az+=s.az; } const an=Math.hypot(ax,ay,az)||1;
+  let tws=0; for(const s of tw) tws+=(s.wx*ax+s.wy*ay+s.wz*az)/an; tws=tws/(tw.length||1)*unit;
+  let spin=clamp(tws/300,-1,1); if(Math.abs(spin)<0.12) spin=0; if(set.flip) spin=-spin;
+  const speed=clamp((2.2+peak/80)*set.power,3,10.5);
+  throwBall(speed,spin);
+}
+function releaseFlick(){
+  const t=track; if(t.length<2){ toast('Flick up the pad to throw'); return; }
+  const p1=t[t.length-1], w=t.filter(p=>p.t>=p1.t-100), p0=w[0]||t[0], s=t[0], n=700/innerHeight;
+  const dt=Math.max(16,p1.t-p0.t), vy=(p0.y-p1.y)/dt*n, vxe=(p1.x-p0.x)/dt*n, vxa=(p1.x-s.x)/Math.max(16,p1.t-s.t)*n;
+  if(vy<0.25){ toast('Flick up the pad to throw'); return; }
+  let spin=clamp(-(vxe-vxa)*0.9,-1,1); if(Math.abs(spin)<0.08) spin=0; if(set.flip) spin=-spin;
+  throwBall(clamp((2.5+vy*2.6)*set.power,3,10.5),spin);
+}
+function throwBall(speed,spin){
+  const m={t:'throw',id:cid.slice(0,8)+'-'+Date.now(),speed:+speed.toFixed(2),spin:+spin.toFixed(3),x:aim.x,a:aim.a};
+  pending=m; send(m); if(navigator.vibrate) navigator.vibrate([30,40,30]);
+  toast('Rolling!',1200);
+  let n=0; const iv=setInterval(()=>{ if(pending!==m||++n>4||(st&&st.phase!=='aim')){ clearInterval(iv); if(pending===m&&st&&st.phase!=='aim') pending=null; return; } send(m); },500);
+  setTimeout(()=>{ if(pending===m) pending=null; },3500);
+}
+
+$('#startBtn').onclick=()=>send({t:'start'});
+$('#againBtn').onclick=()=>send({t:'start'});
+renderTurn();
+}
+</script>
+</body>
+</html>
