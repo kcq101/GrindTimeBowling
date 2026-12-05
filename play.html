@@ -77,10 +77,13 @@ button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:52px;p
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pair button{min-height:48px;padding:0;font-size:22px;background:var(--teal);color:var(--cream)}
 .pair button:active{background:var(--mustard);color:var(--ink)}
+.lat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lat button{min-height:60px;background:var(--teal);color:var(--cream);font-size:21px;touch-action:none}
+.lat button:active{background:var(--mustard);color:var(--ink)}
 #grip{position:relative;margin:4px auto 0;width:min(64vw,300px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6a6d,var(--red) 55%,#8e1f22);color:#fff;box-shadow:0 10px 0 #6b1517,0 18px 40px rgba(0,0,0,.45);display:grid;place-items:center;text-align:center;touch-action:none;font-family:"Bowlby One SC",Impact,sans-serif;font-size:30px;line-height:1.05}
 #grip small{display:block;font-family:Barlow,sans-serif;font-weight:600;font-size:15px;opacity:.9;margin-top:6px}
 #grip.held{transform:translateY(6px) scale(.97);box-shadow:0 4px 0 #6b1517,0 0 0 8px rgba(244,180,60,.55);background:radial-gradient(circle at 35% 30%,#ffd27a,var(--mustard) 55%,#b07a12);color:var(--ink)}
-#grip.flick{border-radius:24px;aspect-ratio:auto;height:min(40vh,300px);width:100%}
+#grip.flick{border-radius:24px;aspect-ratio:auto;height:min(36vh,280px);width:100%}
 #lastT{text-align:center;min-height:22px}
 details{background:rgba(248,239,220,.07);border-radius:12px;padding:6px 12px}
 summary{font-weight:600;padding:8px 0;cursor:pointer}
@@ -96,14 +99,13 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--mustard)}
   <div class="aimrow">
     <canvas id="mini"></canvas>
     <div class="adj">
-      <label>Move</label>
-      <div class="pair"><button data-k="x" data-s="-1" aria-label="Move left">◀</button><button data-k="x" data-s="1" aria-label="Move right">▶</button></div>
       <label>Angle</label>
       <div class="pair"><button data-k="a" data-s="-1" aria-label="Angle left">↖</button><button data-k="a" data-s="1" aria-label="Angle right">↗</button></div>
       <button class="ghost" id="center" style="min-height:40px;font-size:15px">Center</button>
     </div>
   </div>
   <div id="grip">HOLD<small id="gripSub">swing · let go</small></div>
+  <div class="lat"><button data-k="x" data-s="-1" aria-label="Move left">◀ Left</button><button data-k="x" data-s="1" aria-label="Move right">Right ▶</button></div>
   <p id="lastT" class="note"></p>
   <details>
     <summary>Throw settings</summary>
@@ -240,7 +242,7 @@ function render(){
 let aimT=0;
 function sendAim(now){ const t=performance.now(); if(!now&&t-aimT<60) return; aimT=t; send({t:'aim',x:aim.x,a:aim.a}); }
 function nudge(k,s){ if(k==='x') aim.x=clamp(+(aim.x+s*0.0271).toFixed(4),-0.42,0.42); else aim.a=clamp(+(aim.a+s*0.5).toFixed(2),-6,6); drawMini($('#mini')); sendAim(); }
-$$('.pair button').forEach(b=>{
+$$('[data-k]').forEach(b=>{
   let iv=0, to=0; const k=b.dataset.k, s=+b.dataset.s;
   const stop=()=>{ clearTimeout(to); clearInterval(iv); };
   b.addEventListener('pointerdown',e=>{ e.preventDefault(); nudge(k,s); to=setTimeout(()=>iv=setInterval(()=>nudge(k,s),90),320); });
@@ -276,7 +278,7 @@ function renderTurn(){
   const m=mode(), grip=$('#grip');
   grip.classList.toggle('flick',m==='flick');
   grip.firstChild.nodeValue=m==='swing'?'HOLD':'FLICK UP';
-  $('#gripSub').textContent=m==='swing'?'swing · let go':'curve your finger to hook';
+  $('#gripSub').textContent=m==='swing'?'swing · let go':'pull down, then flick up';
   $$('.seg button').forEach(b=>b.classList.toggle('sel',b.dataset.m===set.mode));
   $('#pw').value=set.power; $('#flip').checked=set.flip;
 }
@@ -285,11 +287,11 @@ $('#pw').oninput=e=>{ set.power=+e.target.value; save('glen-set',JSON.stringify(
 $('#flip').onchange=e=>{ set.flip=e.target.checked; save('glen-set',JSON.stringify(set)); };
 
 /* ---- the throw */
-const grip=$('#grip'); let gripT=0, track=[];
-grip.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!st||!st.you||pending) return; grip.setPointerCapture(e.pointerId); gripT=performance.now(); track=[{x:e.clientX,y:e.clientY,t:gripT}]; grip.classList.add('held');
+const grip=$('#grip'); let gripT=0, track=[], pullMax=0;
+grip.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!st||!st.you||pending) return; grip.setPointerCapture(e.pointerId); gripT=performance.now(); track=[{x:e.clientX,y:e.clientY,t:gripT}]; pullMax=0; grip.classList.add('held');
   if(mode()==='swing'){ swOn=true; swAxis=null; swAng=0; swLast=gripT; } });
 grip.addEventListener('pointermove',e=>{ if(!gripT) return; track.push({x:e.clientX,y:e.clientY,t:performance.now()});
-  if(mode()==='flick') sendSwing(clamp((e.clientY-track[0].y)*0.4,-40,80)); });   // drag down to pull the ball back
+  if(mode()==='flick'){ const dy=e.clientY-track[0].y; pullMax=Math.max(pullMax,dy); sendSwing(clamp(dy*0.9,-40,110)); } });   // drag down to pull the ball back
 grip.addEventListener('pointercancel',()=>{ gripT=0; grip.classList.remove('held'); endSwing(); });
 grip.addEventListener('pointerup',()=>{ if(!gripT) return; const t0=gripT; gripT=0; grip.classList.remove('held'); endSwing(); mode()==='swing'?releaseSwing(t0):releaseFlick(); });
 grip.addEventListener('contextmenu',e=>e.preventDefault());
@@ -314,7 +316,8 @@ function releaseFlick(){
   const dt=Math.max(16,p1.t-p0.t), vy=(p0.y-p1.y)/dt*n, vxe=(p1.x-p0.x)/dt*n, vxa=(p1.x-s.x)/Math.max(16,p1.t-s.t)*n;
   if(vy<0.25){ toast('Flick up the pad to throw'); return; }
   let spin=clamp(-(vxe-vxa)*0.9,-1,1); if(Math.abs(spin)<0.08) spin=0; if(set.flip) spin=-spin;
-  throwBall(clamp((2.5+vy*2.6)*set.power,3,10.5),spin);
+  const pull=clamp(pullMax/120,0,1);               // a bigger pull-back adds up to ~25% more power
+  throwBall(clamp((2.5+vy*2.6)*set.power*(0.88+0.25*pull),3,10.5),spin);
 }
 function throwBall(speed,spin){
   const m={t:'throw',id:cid.slice(0,8)+'-'+Date.now(),speed:+speed.toFixed(2),spin:+spin.toFixed(3),x:aim.x,a:aim.a};

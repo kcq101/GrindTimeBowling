@@ -324,7 +324,7 @@ function renderUp(){
   const b=P.frames[F].length+1, away=!P.local&&!(P.conn&&P.conn.open);
   $('#up').hidden=false;
   $('#up').innerHTML=`<b>${esc(P.name)}</b> Frame ${F+1} · Ball ${b}`;
-  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Flick upward with the mouse to bowl · arrow keys to aim':'Hold the button on your phone, swing, let go');
+  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Flick upward with the mouse to bowl · arrow keys to aim':'On your phone: pull back, then swing or flick');
 }
 let bannerT=0;
 function showBanner(t,s){ const b=$('#banner'); b.innerHTML=esc(t)+(s?`<small>${esc(s)}</small>`:''); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
@@ -382,7 +382,7 @@ function onMsg(conn,m){
   }
   if(!p) return;
   if(m.t==='aim'&&phase==='aim'&&G[cur]===p){ p.aim={x:clamp(num(m.x),-0.42,0.42),a:clamp(num(m.a),-6,6)}; }
-  else if(m.t==='swing'&&phase==='aim'&&G[cur]===p){ p.swing=m.on?clamp(num(m.th),-60,100):null; }
+  else if(m.t==='swing'&&phase==='aim'&&G[cur]===p){ p.swing=m.on?clamp(num(m.th),-60,110):null; }
   else if(m.t==='throw'){
     const id=String(m.id||''); if(!id||seen.has(id)) return; seen.add(id);
     launch(p,clamp(num(m.speed,6),3,10.5),num(m.spin),num(m.x,p.aim.x),num(m.a,p.aim.a));
@@ -569,7 +569,7 @@ function updateVisuals(dt){
   const inGut=ball.state==='gutter'||(ball.state==='pit'&&Math.abs(ball.x)>LANE_HALF);
   if(phase==='aim'){ // ball follows the bowler's arm: pulled back and up on the backswing, forward on the downswing
     const P=G[cur], th=(P&&P.swing!=null?P.swing:0)*Math.PI/180, k=Math.min(1,dt*18);
-    ball.d+=(-0.25-0.55*Math.sin(th)-ball.d)*k; aimLift+=(0.55*(1-Math.cos(th))-aimLift)*k;
+    ball.d+=(-0.25-1.0*Math.min(1,Math.sin(Math.max(th,0))+Math.max(0,th-Math.PI/2)*0.3)+(th<0?-0.35*Math.sin(th):0)-ball.d)*k; aimLift+=(0.32*(1-Math.cos(th))-aimLift)*k;
   } else aimLift=0;
   let by=(inGut?R_BALL-0.075:R_BALL)+aimLift;
   if(ball.state==='pit') by-=Math.min(0.6,(ball.d-DECK_END-0.3)*0.8);
@@ -613,7 +613,7 @@ requestAnimationFrame(frame);
 /* ---------------- local controls (laptop) */
 let trk=null;
 canvas.addEventListener('pointerdown',e=>{ sfx.init(); if(phase!=='aim') return; trk=[{x:e.clientX,y:e.clientY,t:performance.now()}]; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove',e=>{ if(!trk) return; trk.push({x:e.clientX,y:e.clientY,t:performance.now()}); if(phase==='aim'&&G[cur]) G[cur].swing=clamp((e.clientY-trk[0].y)*0.35,-40,80); });
+canvas.addEventListener('pointermove',e=>{ if(!trk) return; trk.push({x:e.clientX,y:e.clientY,t:performance.now()}); if(phase==='aim'&&G[cur]) G[cur].swing=clamp((e.clientY-trk[0].y)*0.6,-40,100); });
 canvas.addEventListener('pointerup',e=>{
   if(!trk) return; const t=trk; trk=null; if(G[cur]) G[cur].swing=null; if(phase!=='aim'||t.length<2) return;
   const p1=t[t.length-1], w=t.filter(p=>p.t>=p1.t-100), p0=w[0]||t[0], s=t[0], n=700/innerHeight;
@@ -650,7 +650,7 @@ function simulate(speed,spin,x,a){ // test helper: runs one throw instantly on a
   const out={down:pins.filter(p=>p.state!=='up').length,ballX:+ball.x.toFixed(3),gutter:Math.abs(ball.x)>LANE_HALF,stand:pins.filter(p=>p.state==='up').map(p=>p.i+1)};
   resetRack(); ball.state='idle'; return out;
 }
-window.glen={simulate,launch:(s,sp,x,a)=>launch(G[cur],s,sp,x,a),newGame,get phase(){return phase},pins,ball,G:()=>G,scores,frameMarks};
+window.glen={_msg:onMsg,simulate,launch:(s,sp,x,a)=>launch(G[cur],s,sp,x,a),newGame,get phase(){return phase},pins,ball,G:()=>G,scores,frameMarks};
 }
 </script>
 </body>
