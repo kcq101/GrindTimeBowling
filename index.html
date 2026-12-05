@@ -108,7 +108,8 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
         <button class="go" id="startBtn">Start game</button>
         <button class="ghost" id="fsBtn">Full screen</button>
       </div>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v8</span></p>
+      <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v9</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -810,21 +811,38 @@ if(TV_MODE){
     ctx.start(opts); castCtx=ctx; castSendCode();
   }catch(e){} });
 } else if(CAST_APP_ID){
-  // sender: a "Cast to TV" button; once the TV is up, this phone becomes the controller
-  window.__onGCastApiAvailable=ok=>{ try{
-    if(!ok) return; const ctx=cast.framework.CastContext.getInstance();
-    ctx.setOptions({receiverApplicationId:CAST_APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
-    const btn=$('#castBtn'); btn.hidden=false;
-    btn.onclick=async()=>{
+  // sender: "Cast to TV" launches the game on the Google TV, then this phone becomes the controller
+  const btn=$('#castBtn'), note=$('#castNote'); let castReady=false, castErr='';
+  btn.hidden=false;
+  const status=t=>{ note.textContent=t; };
+  status('Cast: loading…');
+  const goController=c=>{ location.href=c?'play.html?r='+c:'play.html?cast=1'; };
+  window.__onGCastApiAvailable=(ok,err)=>{ try{
+    if(!ok){ castErr=String(err||'not available'); status('Cast: using backup launcher'); return; }
+    cast.framework.CastContext.getInstance().setOptions({receiverApplicationId:CAST_APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
+    castReady=true; status('Cast: ready');
+  }catch(e){ castErr=String(e&&e.message||e); status('Cast: using backup launcher'); } };
+  setTimeout(()=>{ if(!castReady&&note.textContent==='Cast: loading…') status(window.PresentationRequest?'Cast: using backup launcher':'Cast needs Chrome on Android'); },6000);
+  btn.onclick=async()=>{
+    sfx.init();
+    if(castReady){                       // full Cast SDK: TV sends its room code straight back
+      const ctx=cast.framework.CastContext.getInstance();
       try{ await ctx.requestSession(); }catch(e){ toast('Cast cancelled'); return; }
       const ses=ctx.getCurrentSession(); if(!ses) return;
       btn.textContent='Starting on your TV…';
       ses.addMessageListener(CAST_NS,(ns,msg)=>{ let m=msg; try{ if(typeof m==='string') m=JSON.parse(m); }catch(e){ return; }
-        if(m&&m.t==='code'&&/^[A-Z]{4}$/.test(m.code)) location.href='play.html?r='+m.code; });
+        if(m&&m.t==='code'&&/^[A-Z]{4}$/.test(m.code)) goController(m.code); });
       const hello=()=>ses.sendMessage(CAST_NS,{t:'hello'}).catch(()=>{});
-      hello(); let n=0; const iv=setInterval(()=>{ if(++n>20) return clearInterval(iv); hello(); },1500);
-    };
-  }catch(e){} };
+      hello(); let n=0; const iv=setInterval(()=>{ if(++n>8){ clearInterval(iv); goController(''); return; } hello(); },1500);
+    } else if(window.PresentationRequest){   // backup: launch the TV app directly, then type the code it shows
+      try{
+        const req=new PresentationRequest(['cast:'+CAST_APP_ID+'?clientId=grindtime']);
+        await req.start();
+        btn.textContent='Starting on your TV…'; toast('Type the 4-letter code shown on your TV');
+        setTimeout(()=>goController(''),2500);
+      }catch(e){ toast(e&&e.name==='NotAllowedError'?'Cast cancelled':'Couldn’t start casting: '+(e&&e.name||'error')); status('Cast: '+(e&&e.message||e&&e.name||'error')+(castErr?' · '+castErr:'')); }
+    } else toast('Casting needs Chrome on an Android phone');
+  };
   loadScript('https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1');
 }
 

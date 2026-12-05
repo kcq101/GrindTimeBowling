@@ -42,13 +42,14 @@ button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:52px;p
 </style>
 </head>
 <body>
-<header><i id="dot"></i><b>GrindTime</b><span id="ver">v5</span><span id="room"></span></header>
+<header><i id="dot"></i><b>GrindTime</b><span id="ver">v9</span><span id="room"></span></header>
 
 <section id="join" class="on">
   <h2 class="disp">Grab a ball</h2>
   <div id="codeWrap"><label for="code">Code on the TV</label><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></div>
   <div><label for="name">Your name</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="Kevin"></div>
   <button class="go" id="joinBtn">Join</button>
+  <p class="note" id="castHint" hidden style="opacity:1;color:#cfe0ff;font-size:16px">Your TV is starting. Type the 4-letter code it shows.</p>
   <p class="note">Your phone will ask to use motion sensors. Allow it, so your swing works. Hold on tight, or use a wrist strap if your case has one.</p>
 </section>
 
@@ -145,6 +146,7 @@ let peer=null, conn=null, st=null, aim={x:0,a:0}, motionOK=false, gotMotion=fals
 const buf=[];
 
 $('#code').value=code; if(code) $('#codeWrap').style.display='none';
+if(qs.has('cast')) $('#castHint').hidden=false;
 $('#name').value=load('glen-name')||'';
 $('#room').textContent=code;
 
