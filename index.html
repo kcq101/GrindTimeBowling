@@ -39,6 +39,22 @@ html,body{margin:0;height:100%;background:#091312;color:var(--cream);font-family
 #toasts{position:fixed;right:22px;top:50%;display:grid;gap:8px;pointer-events:none}
 .toast{background:var(--cream);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:600;font-size:19px;animation:tin 3.2s ease forwards}
 @keyframes tin{0%{opacity:0;transform:translateX(20px)}10%,85%{opacity:1;transform:none}100%{opacity:0}}
+#pad{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(460px,94vw);z-index:3}
+#pad button{min-height:64px;font-size:30px;padding:0;background:rgba(22,26,51,.9);color:var(--cream);border:2px solid rgba(111,155,255,.45);touch-action:none;box-shadow:none}
+#pad button:active{background:var(--mustard);color:var(--ink)}
+body.padon #up{bottom:98px} body.padon #hint{bottom:100px} body.padon #read{bottom:98px}
+@media (max-width:760px){
+  .row{grid-template-columns:62px repeat(9,1fr) 1.45fr 40px;border-radius:6px}
+  .row>div{min-height:36px}
+  .nm{font-size:12px;padding:0 5px}.nm i{width:7px;height:7px;margin-right:3px}
+  .fr .mk{height:16px}.fr .mk span{width:auto;flex:1;font-size:11px;line-height:15px}
+  .fr .tt{font-size:12px;line-height:19px}.tot{font-size:15px}
+  #board{top:8px;width:97vw}
+  #up{left:50%;transform:translateX(-50%);font-size:16px;padding:8px 14px;white-space:nowrap}#up b{font-size:18px}
+  #hint{white-space:normal;width:92vw;text-align:center;font-size:15px}
+  #read{font-size:16px;right:50%;transform:translateX(50%);white-space:nowrap}
+  #up,body.padon #up{top:58px;bottom:auto} #read,body.padon #read{top:104px;bottom:auto}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important}}
 </style>
 </head>
@@ -90,7 +106,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
         <button class="go" id="startBtn">Start game</button>
         <button class="ghost" id="fsBtn">Full screen</button>
       </div>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v5</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v6</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -106,6 +122,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
 
 <div id="board"></div>
 <div id="up" hidden></div>
+<div id="pad" hidden><button data-k="x" data-s="-1" aria-label="Move left">◀</button><button data-k="a" data-s="-1" aria-label="Angle left">↖</button><button data-k="a" data-s="1" aria-label="Angle right">↗</button><button data-k="x" data-s="1" aria-label="Move right">▶</button></div>
 <div id="read"></div>
 <div id="hint"></div>
 <div id="banner" class="disp"></div>
@@ -272,7 +289,7 @@ function launch(P,speed,spin,x,a){
   Object.assign(ball,{x:P.aim.x,d:0.15,vx:speed*Math.sin(th),vd:speed*Math.cos(th),spin:clamp(spin,-1,1),hk:HOOK*Math.pow(speed/8,1.2),state:'roll'});
   for(const p of pins) p.wasUp=p.state==='up';
   fresh=pins.every(p=>p.wasUp);
-  phase='rolling'; rollT=0; acc=0; lastThrowBy=P;
+  phase='rolling'; rollT=0; acc=0; lastThrowBy=P; $('#pad').hidden=true; document.body.classList.remove('padon'); $('#hint').textContent='';
   const mph=(speed*2.237).toFixed(1), hk=hookWord(spin);
   $('#read').textContent=`${mph} mph · ${hk}`; $('#read').style.display='block';
   if(P.conn&&P.conn.open) P.conn.send({t:'info',mph,hook:hk});
@@ -311,7 +328,7 @@ function finishRoll(){
   },2300);
 }
 function gameOver(){
-  phase='over'; renderBoard(); drawLiveTV();
+  phase='over'; renderBoard(); drawLiveTV(); $('#pad').hidden=true; document.body.classList.remove('padon'); $('#hint').textContent='';
   const st=[...G].sort((a,b)=>total(b)-total(a));
   $('#winner').textContent=st.length>1?`${st[0].name} wins!`:`Final: ${total(st[0])}`;
   $('#stand').innerHTML=st.map(p=>`<li>${esc(p.name)} <b>${total(p)}</b></li>`).join('');
@@ -333,7 +350,8 @@ function renderUp(){
   const b=P.frames[F].length+1, away=!P.local&&!(P.conn&&P.conn.open);
   $('#up').hidden=false;
   $('#up').innerHTML=`<b>${esc(P.name)}</b> Frame ${F+1} · Ball ${b}`;
-  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Flick upward with the mouse to bowl · arrow keys to aim':'Phone: ◀ ▶ to move · pull back, then swing or flick');
+  const pad=phase==='aim'&&(P.local||away); $('#pad').hidden=!pad; document.body.classList.toggle('padon',pad);
+  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Drag down to pull back, then flick up to bowl':'Phone: ◀ ▶ to move · pull back, then swing or flick');
 }
 let bannerT=0;
 function showBanner(t,s){ const b=$('#banner'); b.innerHTML=esc(t)+(s?`<small>${esc(s)}</small>`:''); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
@@ -756,6 +774,13 @@ addEventListener('keydown',e=>{
   if((e.key===' '||e.key==='Enter')&&(phase==='lobby'||phase==='over')){ e.preventDefault(); newGame(); }
   if(e.key==='f'||e.key==='F') fullscreen();
   if(e.key==='m'||e.key==='M') sfx.toggle();
+});
+document.querySelectorAll('#pad [data-k]').forEach(b=>{
+  let iv=0,to=0; const k=b.dataset.k, sg=+b.dataset.s;
+  const nudge=()=>{ const P=G[cur]; if(phase!=='aim'||!P) return; if(k==='x') P.aim.x=clamp(P.aim.x+sg*0.0271,-0.42,0.42); else P.aim.a=clamp(P.aim.a+sg*0.5,-6,6); };
+  const stop=()=>{ clearTimeout(to); clearInterval(iv); };
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); sfx.init(); nudge(); to=setTimeout(()=>iv=setInterval(nudge,80),300); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));
 });
 function fullscreen(){ try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch(e){} }
 $('#startBtn').onclick=()=>{ sfx.init(); newGame(); };
