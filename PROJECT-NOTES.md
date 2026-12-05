@@ -25,7 +25,7 @@ Wii-style bowling. The game shows on the TV, and phones are the controllers. Bui
 - `index.html`: TV screen. three.js r128 (cdnjs) plus bloom post-processing (jsdelivr `three@0.128.0/examples/js`), 2D pin physics, 10-frame scoring, PeerJS host, lobby with QR code, Cast sender and receiver code. `CAST_APP_ID` is set near the top.
 - `play.html`: phone controller. Join, ◀ ▶ move, angle buttons, mini lane (drag to move), red pad for swinging or flicking, and throw settings (Swing/Flick, swing power, flip hook).
 - `alley.jpg`: Kevin's GrindTime alley reference image, used as the lobby background.
-- Version label: `v8` (lobby fine print). The phone header showed `v5` at the last check.
+- Version label: `v11` (lobby fine print); `play.html` header shows `v9`.
 
 ## How it works
 - **Phones ↔ TV:** PeerJS (WebRTC data channels through the free 0.peerjs.com signaling server). The TV is peer `glenlanes-<code>`.
@@ -34,11 +34,17 @@ Wii-style bowling. The game shows on the TV, and phones are the controllers. Bui
 - **Swing detection:** gyroscope peak in the last 220 ms sets the speed. Wrist twist around the forearm (measured against the gravity direction) sets the hook. A first-big-rotation axis drives the live backswing shown on the TV.
 - **Physics:** units are meters. Real lane and pin dimensions; the hook ramps in after 9 m; a toppling-pin "domino" sweep. Tuned so pocket hits strike about 80–100% of the time, and head-on hits leave splits.
 
+## Graphics modes
+- **Full** (phone or laptop): bloom glow, 14 lights, soft shadows, reflections of the neighbor pins.
+- **Lite** (`?tv=1` on the Google TV, or `?lite` anywhere): 3 lights, no bloom or shadows, simpler pins, instanced neighbor pins, MSAA anti-aliasing.
+- Both modes adjust resolution automatically: sharpness drops when frames run slow (over ~21 ms) and rises with headroom (lite tops out at 1.5×).
+
 ## Look (based on Kevin's reference photo)
 - Brick alley with a neon "GrindTime" script sign, two wall TVs (the right one shows a live "Now bowling" scoreboard), lanes 5–9 with ours as a red 7
 - Pendant lamps, ductwork, and beams; blue-lit neighbor pin decks; glossy reflective lanes; chrome rails; blue LED accents; framed sepia photos
 
 ## Open items / next ideas
-- **Untested:** whether the Google TV receiver allows WebRTC (PeerJS). If the phone hangs on "Starting on your TV…", switch the phone↔TV messages to go over the Cast channel instead.
+- **Cast works (Dec 5):** On Kevin's phone the full Cast SDK reports it isn't available, so casting goes through the backup launcher (Presentation API `cast:7D7E48E1`). Kevin then types the TV's code into the controller. PeerJS works on the Google TV. The lobby's "Test: can my phone see the TV?" button casts Google's default receiver to tell Wi-Fi problems apart from app problems.
+- **Dec 5:** The first cast was laggy and pixelated on a big TV, so lite mode and adaptive resolution were added (v11). Waiting on Kevin's feedback. If input delay (rather than choppy frames) is still a problem, consider sending phone↔TV messages over the Cast channel instead of PeerJS.
 - **Untested:** the real swing feel on a phone (power and hook direction). Kevin has only played with finger flicks so far.
 - Ideas Kevin hasn't chosen yet: animated TV screens, a ball return with a ball rack, a bowler's arm during the swing, crowd/cheer sounds on strikes.
