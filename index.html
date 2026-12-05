@@ -251,14 +251,14 @@ function newGame(){
   startAim(); sfx.chime([523,659,784]);
 }
 function startAim(){
-  phase='aim'; ball.state='idle'; const P=G[cur];
+  phase='aim'; ball.state='idle'; const P=G[cur]; P.swing=null;
   ball.x=P.aim.x; ball.d=-0.25; ball.spin=0;
   setBallLook(P.color);
   renderBoard(); renderUp(); sendAll();
 }
 function launch(P,speed,spin,x,a){
   if(phase!=='aim'||G[cur]!==P) return;
-  P.aim={x:clamp(x,-0.42,0.42),a:clamp(a,-6,6)};
+  P.aim={x:clamp(x,-0.42,0.42),a:clamp(a,-6,6)}; P.swing=null;
   const th=P.aim.a*Math.PI/180;
   Object.assign(ball,{x:P.aim.x,d:0.15,vx:speed*Math.sin(th),vd:speed*Math.cos(th),spin:clamp(spin,-1,1),hk:HOOK*Math.pow(speed/8,1.2),state:'roll'});
   for(const p of pins) p.wasUp=p.state==='up';
@@ -382,6 +382,7 @@ function onMsg(conn,m){
   }
   if(!p) return;
   if(m.t==='aim'&&phase==='aim'&&G[cur]===p){ p.aim={x:clamp(num(m.x),-0.42,0.42),a:clamp(num(m.a),-6,6)}; }
+  else if(m.t==='swing'&&phase==='aim'&&G[cur]===p){ p.swing=m.on?clamp(num(m.th),-60,100):null; }
   else if(m.t==='throw'){
     const id=String(m.id||''); if(!id||seen.has(id)) return; seen.add(id);
     launch(p,clamp(num(m.speed,6),3,10.5),num(m.spin),num(m.x,p.aim.x),num(m.a,p.aim.a));
@@ -544,7 +545,7 @@ const arrow=new THREE.Group(); { const m=new THREE.Mesh(new THREE.PlaneGeometry(
 /* ---------------- visuals & camera */
 const UP=new THREE.Vector3(0,1,0), qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), tmp=new THREE.Vector3();
 const camPos=new THREE.Vector3(0,1.2,3.0), camLook=new THREE.Vector3(0,0,-10), wantPos=new THREE.Vector3(), wantLook=new THREE.Vector3();
-let lastBallPos=null, pinCam=false, wobT=0;
+let lastBallPos=null, pinCam=false, wobT=0, aimLift=0;
 function updateVisuals(dt){
   wobT+=dt;
   for(const p of pins){
@@ -566,7 +567,11 @@ function updateVisuals(dt){
   }
   // ball
   const inGut=ball.state==='gutter'||(ball.state==='pit'&&Math.abs(ball.x)>LANE_HALF);
-  let by=inGut?R_BALL-0.075:R_BALL;
+  if(phase==='aim'){ // ball follows the bowler's arm: pulled back and up on the backswing, forward on the downswing
+    const P=G[cur], th=(P&&P.swing!=null?P.swing:0)*Math.PI/180, k=Math.min(1,dt*18);
+    ball.d+=(-0.25-0.55*Math.sin(th)-ball.d)*k; aimLift+=(0.55*(1-Math.cos(th))-aimLift)*k;
+  } else aimLift=0;
+  let by=(inGut?R_BALL-0.075:R_BALL)+aimLift;
   if(ball.state==='pit') by-=Math.min(0.6,(ball.d-DECK_END-0.3)*0.8);
   ballMesh.visible=!(ball.state==='pit'&&ball.d>DECK_END+1.1);
   const pos=W(ball.x,ball.d,by);
@@ -608,9 +613,9 @@ requestAnimationFrame(frame);
 /* ---------------- local controls (laptop) */
 let trk=null;
 canvas.addEventListener('pointerdown',e=>{ sfx.init(); if(phase!=='aim') return; trk=[{x:e.clientX,y:e.clientY,t:performance.now()}]; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove',e=>{ if(trk) trk.push({x:e.clientX,y:e.clientY,t:performance.now()}); });
+canvas.addEventListener('pointermove',e=>{ if(!trk) return; trk.push({x:e.clientX,y:e.clientY,t:performance.now()}); if(phase==='aim'&&G[cur]) G[cur].swing=clamp((e.clientY-trk[0].y)*0.35,-40,80); });
 canvas.addEventListener('pointerup',e=>{
-  if(!trk) return; const t=trk; trk=null; if(phase!=='aim'||t.length<2) return;
+  if(!trk) return; const t=trk; trk=null; if(G[cur]) G[cur].swing=null; if(phase!=='aim'||t.length<2) return;
   const p1=t[t.length-1], w=t.filter(p=>p.t>=p1.t-100), p0=w[0]||t[0], s=t[0], n=700/innerHeight;
   const dt=Math.max(16,p1.t-p0.t), vy=(p0.y-p1.y)/dt*n, vxe=(p1.x-p0.x)/dt*n, vxa=(p1.x-s.x)/Math.max(16,p1.t-s.t)*n, vya=(s.y-p1.y)/Math.max(16,p1.t-s.t)*n;
   if(vy<0.25){ toast('Flick upward to bowl'); return; }

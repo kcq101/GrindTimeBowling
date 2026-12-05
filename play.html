@@ -71,7 +71,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:52px;p
 .st{display:flex;justify-content:space-between;align-items:baseline}
 .st b{font-family:"Bowlby One SC",Impact,sans-serif;font-weight:400;font-size:26px;color:var(--mustard)}
 .aimrow{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:12px;align-items:stretch}
-#mini{width:100%;height:100%;min-height:150px;border-radius:10px}
+#mini{width:100%;height:100%;min-height:170px;border-radius:10px;touch-action:none;cursor:ew-resize}
 .adj{display:grid;gap:8px;align-content:start}
 .adj label{font-size:13px;text-align:center}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -132,6 +132,9 @@ const qs=new URLSearchParams(location.search);
 let code=(qs.get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
 let cid=load('glen-cid'); if(!cid){ cid=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now()); save('glen-cid',cid); }
 let set={mode:'swing',flip:false,power:1}; try{ Object.assign(set,JSON.parse(load('glen-set')||'{}')); }catch(e){}
+let swOn=false, swAxis=null, swAng=0, swLast=0, swSent=0, miniGeo=null;
+function sendSwing(th){ const t=performance.now(); if(t-swSent<40) return; swSent=t; send({t:'swing',on:true,th:+th.toFixed(1)}); }
+function endSwing(){ swOn=false; send({t:'swing',on:false}); }
 let peer=null, conn=null, st=null, aim={x:0,a:0}, motionOK=false, gotMotion=false, wake=null, pending=null, retryT=null;
 const buf=[];
 
@@ -149,6 +152,12 @@ function onMotion(e){
   const now=performance.now(), wx=r.beta||0, wy=r.gamma||0, wz=r.alpha||0;
   if(wx||wy||wz) gotMotion=true;
   buf.push({t:now,m:Math.hypot(wx,wy,wz),wx,wy,wz,ax:g?g.x||0:0,ay:g?g.y||0:0,az:g?g.z||0:0});
+  if(swOn){ // live arm angle: the first big rotation after gripping is the backswing
+    const dt=Math.min(0.1,(now-swLast)/1000), m=Math.hypot(wx,wy,wz); swLast=now;
+    if(!swAxis&&m>60) swAxis=[wx/m,wy/m,wz/m];
+    if(swAxis) swAng=clamp(swAng+(wx*swAxis[0]+wy*swAxis[1]+wz*swAxis[2])*dt,-80,120);
+    sendSwing(swAng);
+  }
   while(buf.length&&buf[0].t<now-1200) buf.shift();
 }
 function mode(){ return set.mode==='swing'&&motionOK&&gotMotion?'swing':'flick'; }
@@ -250,11 +259,17 @@ function drawMini(c){
   const pinsUp=st&&st.pins?st.pins:Array(10).fill(true);
   const P=[[0,0],[-1,1],[1,1],[-2,2],[0,2],[2,2],[-3,3],[-1,3],[1,3],[3,3]];
   P.forEach(([c2,rw],i)=>{ const x=w/2+c2*0.1524*s, y=top+ (3-rw)*0.264*s*0.9; g.beginPath(); g.arc(x,y,Math.max(3,0.06*s*1.2),0,7); g.fillStyle=pinsUp[i]?'#fbf7ee':'rgba(0,0,0,.18)'; g.fill(); if(pinsUp[i]){ g.strokeStyle='#e23b3f'; g.lineWidth=1.5; g.stroke(); } });
-  const bx=w/2+aim.x*s, by=h-18, th=aim.a*Math.PI/180, L=h*0.62;
+  if(c.id==='mini'){ miniGeo={cx:r.left+w/2,s}; g.fillStyle='rgba(248,239,220,.75)'; g.font='600 12px Barlow,sans-serif'; g.textAlign='center'; g.fillText('◀ drag to move ▶',w/2,h-4); }
+  const bx=w/2+aim.x*s, by=h-(c.id==='mini'?30:18), th=aim.a*Math.PI/180, L=h*0.62;
   g.strokeStyle='rgba(244,180,60,.95)'; g.setLineDash([7,6]); g.lineWidth=3; g.beginPath(); g.moveTo(bx,by); g.lineTo(bx+Math.sin(th)*L*2.2,by-Math.cos(th)*L); g.stroke(); g.setLineDash([]);
   g.beginPath(); g.arc(bx,by,Math.max(7,0.108*s),0,7); g.fillStyle='#1d4fd6'; g.fill();
 }
 addEventListener('resize',()=>{ if(st) render(); });
+{ const mini=$('#mini'); let drag=false;
+  const move=e=>{ if(!miniGeo) return; const r=mini.getBoundingClientRect(); miniGeo.cx=r.left+r.width/2; aim.x=clamp(+((e.clientX-miniGeo.cx)/miniGeo.s).toFixed(3),-0.42,0.42); drawMini(mini); sendAim(); };
+  mini.addEventListener('pointerdown',e=>{ e.preventDefault(); drag=true; mini.setPointerCapture(e.pointerId); move(e); });
+  mini.addEventListener('pointermove',e=>{ if(drag) move(e); });
+  ['pointerup','pointercancel'].forEach(ev=>mini.addEventListener(ev,()=>{ drag=false; sendAim(true); })); }
 
 /* ---- settings */
 function renderTurn(){
@@ -271,10 +286,12 @@ $('#flip').onchange=e=>{ set.flip=e.target.checked; save('glen-set',JSON.stringi
 
 /* ---- the throw */
 const grip=$('#grip'); let gripT=0, track=[];
-grip.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!st||!st.you||pending) return; grip.setPointerCapture(e.pointerId); gripT=performance.now(); track=[{x:e.clientX,y:e.clientY,t:gripT}]; grip.classList.add('held'); });
-grip.addEventListener('pointermove',e=>{ if(gripT) track.push({x:e.clientX,y:e.clientY,t:performance.now()}); });
-grip.addEventListener('pointercancel',()=>{ gripT=0; grip.classList.remove('held'); });
-grip.addEventListener('pointerup',()=>{ if(!gripT) return; const t0=gripT; gripT=0; grip.classList.remove('held'); mode()==='swing'?releaseSwing(t0):releaseFlick(); });
+grip.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!st||!st.you||pending) return; grip.setPointerCapture(e.pointerId); gripT=performance.now(); track=[{x:e.clientX,y:e.clientY,t:gripT}]; grip.classList.add('held');
+  if(mode()==='swing'){ swOn=true; swAxis=null; swAng=0; swLast=gripT; } });
+grip.addEventListener('pointermove',e=>{ if(!gripT) return; track.push({x:e.clientX,y:e.clientY,t:performance.now()});
+  if(mode()==='flick') sendSwing(clamp((e.clientY-track[0].y)*0.4,-40,80)); });   // drag down to pull the ball back
+grip.addEventListener('pointercancel',()=>{ gripT=0; grip.classList.remove('held'); endSwing(); });
+grip.addEventListener('pointerup',()=>{ if(!gripT) return; const t0=gripT; gripT=0; grip.classList.remove('held'); endSwing(); mode()==='swing'?releaseSwing(t0):releaseFlick(); });
 grip.addEventListener('contextmenu',e=>e.preventDefault());
 
 function releaseSwing(t0){
