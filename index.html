@@ -40,6 +40,8 @@ html,body{margin:0;height:100%;background:#091312;color:var(--cream);font-family
 .toast{background:var(--cream);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:600;font-size:19px;animation:tin 3.2s ease forwards}
 @keyframes tin{0%{opacity:0;transform:translateX(20px)}10%,85%{opacity:1;transform:none}100%{opacity:0}}
 body.tv #lobby .btns,body.tv #lobby p{display:none!important}
+#pad[hidden]{display:none!important}
+body.tv #hint{display:none}
 #pad{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(460px,94vw);z-index:3}
 #pad button{min-height:64px;font-size:30px;padding:0;background:rgba(22,26,51,.9);color:var(--cream);border:2px solid rgba(111,155,255,.45);touch-action:none;box-shadow:none}
 #pad button:active{background:var(--mustard);color:var(--ink)}
@@ -110,7 +112,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
       </div>
       <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
       <button class="ghost" id="castTest" hidden style="min-height:40px;font-size:15px;margin-top:8px">Test: can my phone see the TV?</button>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v12</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v13</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -468,7 +470,7 @@ const canvas=$('#c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 let last=performance.now(), ftAvg=16.7, prT=performance.now()+4000;
 const DPR=devicePixelRatio||1;
-let PR_MAX=TV_MODE?Math.max(1.75,DPR*1.5):LITE?1.5:Math.min(DPR,2), PR_MIN=TV_MODE?Math.max(1,DPR):0.6, pr=TV_MODE?Math.max(1.25,DPR):LITE?1:PR_MAX;
+let PR_MAX=TV_MODE?Math.min(2,Math.max(1.5,DPR)):LITE?1.5:Math.min(DPR,2), PR_MIN=TV_MODE?1:0.6, pr=TV_MODE?Math.min(1.33,PR_MAX):LITE?1:PR_MAX;
 renderer.setPixelRatio(pr);
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
 renderer.shadowMap.enabled=!LITE; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -681,7 +683,7 @@ const ballTex=(a,b)=>canvasTex(512,256,(g,w,h)=>{
 const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(R_BALL,48,32),new THREE.MeshStandardMaterial({roughness:0.1,metalness:0.05,envMapIntensity:1.4}));
 ballMesh.castShadow=true; scene.add(ballMesh);
 const ballMir=new THREE.Mesh(ballMesh.geometry,ballMesh.material); mirror.add(ballMir);
-const ballTexCache=new Map();
+const ballTexCache=new Map(); let laneMatLite=null;
 function setBallLook(c){ const k=c.join(); if(!ballTexCache.has(k)) ballTexCache.set(k,ballTex(c[0],c[1])); ballMesh.material.map=ballTexCache.get(k); ballMesh.material.needsUpdate=true; }
 setBallLook(BALLS[0]);
 const blob=new THREE.Mesh(new THREE.CircleGeometry(0.13,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.35,depthWrite:false}));
@@ -764,8 +766,8 @@ function frame(now){
   requestAnimationFrame(frame);
   ftAvg=ftAvg*0.94+Math.min(100,now-last)*0.06;
   if(now-prT>2000){ prT=now; let np=pr;
-    const slow=TV_MODE?30:21, fast=TV_MODE?19:17.4;   // TV boxes often run nearer 30-50 fps; don't punish them for it
-    if(ftAvg>slow&&pr>PR_MIN) np=Math.max(PR_MIN,pr*0.88); else if(ftAvg<fast&&pr<PR_MAX) np=Math.min(PR_MAX,pr*1.1);
+    const slow=TV_MODE?32:21, fast=TV_MODE?22:17.4;   // TV: aim for 30+ fps, sharpen whenever there's room
+    if(ftAvg>slow&&pr>PR_MIN) np=Math.max(PR_MIN,pr*(ftAvg>50?0.8:0.9)); else if(ftAvg<fast&&pr<PR_MAX) np=Math.min(PR_MAX,pr*1.08);
     if(Math.abs(np-pr)>0.01){ pr=np; renderer.setPixelRatio(pr); resize(); } showDbg(); }
   const dt=Math.min(0.05,(now-last)/1000); last=now;
   if(phase==='rolling'){
@@ -774,6 +776,17 @@ function frame(now){
     rollT+=dt; if((rollT>1.2&&settled())||rollT>13) finishRoll();
   }
   updateVisuals(dt); updateCamera(dt); composer?composer.render(dt):renderer.render(scene,camera);
+}
+if(LITE){ // weak GPUs: Phong/Lambert shading instead of physically based, no reflection pass
+  const cache=new Map();
+  const conv=m=>{ if(!m||!m.isMeshStandardMaterial) return m; if(cache.has(m)) return cache.get(m);
+    const rough=m.roughness??0.5, shiny=rough<0.35;
+    const o={color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side,emissive:m.emissive,emissiveMap:m.emissiveMap};
+    const n=shiny?new THREE.MeshPhongMaterial({...o,shininess:Math.round(30+(0.35-rough)*300),specular:new THREE.Color(m.metalness>0.5?0x8a8f99:0x2a2a2a)}):new THREE.MeshLambertMaterial(o);
+    cache.set(m,n); return n; };
+  scene.traverse(o=>{ if(o.material) o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material); });
+  laneMatLite=cache.get(laneMat); if(laneMatLite){ laneMatLite.transparent=false; laneMatLite.opacity=1; }
+  mirror.visible=false; scene.environment=null;
 }
 requestAnimationFrame(frame);
 
