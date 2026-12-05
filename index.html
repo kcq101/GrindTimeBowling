@@ -112,7 +112,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
       </div>
       <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
       <button class="ghost" id="castTest" hidden style="min-height:40px;font-size:15px;margin-top:8px">Test: can my phone see the TV?</button>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v15</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v16</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -153,7 +153,8 @@ const $ = s => document.querySelector(s);
 const CAST_APP_ID = '7D7E48E1';
 const CAST_NS = 'urn:x-cast:com.grindtime.bowling';
 const TV_MODE = new URLSearchParams(location.search).has('tv');   // running on the Google TV as the Cast receiver
-const LITE = TV_MODE || new URLSearchParams(location.search).has('lite');   // lighter graphics for weak GPUs (Google TV)
+const CLEAN_Q = new URLSearchParams(location.search).has('clean');
+const LITE = CLEAN_Q || TV_MODE || new URLSearchParams(location.search).has('lite');   // lighter graphics for weak GPUs (Google TV)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const num = (v,d=0) => Number.isFinite(+v) ? +v : d;
@@ -476,10 +477,12 @@ renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmi
 renderer.shadowMap.enabled=!LITE; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const BG=0x0c0807;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(BG); scene.fog=new THREE.Fog(BG,26,48);
+if(LITE){ scene.background=new THREE.Color(0xe9f1f8); scene.fog=new THREE.Fog(0xe9f1f8,30,60); renderer.toneMapping=THREE.NoToneMapping; }
 const camera=new THREE.PerspectiveCamera(48,1,0.05,80);
 const W=(x,d,y=0)=>new THREE.Vector3(x,y,-d);   // lane coords -> world
 const ANISO=renderer.capabilities.getMaxAnisotropy();
 const LANES=[-3.72,-1.86,0,1.86,3.72], NUMS=['5','6','7','8','9'];
+const CLEAN=LITE;   // Wii-style clean look (bright, simple shapes) wherever the light renderer runs
 
 // reflections: a warm room with the sign's red and blue neon, picked up by the ball, pins and glossy lanes
 { const env=new THREE.Scene(), bm=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
@@ -489,8 +492,8 @@ const LANES=[-3.72,-1.86,0,1.86,3.72], NUMS=['5','6','7','8','9'];
   const blue=new THREE.Mesh(new THREE.PlaneGeometry(9,0.5),bm(0x2f6bff)); blue.position.set(0,1.4,-19.8); env.add(blue);
   const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(env,0.03).texture; }
 
-scene.add(new THREE.HemisphereLight(0xffe6cc,0x140c0a,LITE?0.42:0.16));
-const dir=new THREE.DirectionalLight(0xffe2c4,LITE?0.5:0.2); dir.position.set(1.5,7,3); dir.target.position.set(0,0,-10); scene.add(dir,dir.target);
+scene.add(CLEAN?new THREE.HemisphereLight(0xffffff,0xd9cfbf,0.95):new THREE.HemisphereLight(0xffe6cc,0x140c0a,LITE?0.42:0.16));
+const dir=new THREE.DirectionalLight(0xfff4e6,CLEAN?0.55:LITE?0.5:0.2); dir.position.set(1.5,7,3); dir.target.position.set(0,0,-10); scene.add(dir,dir.target);
 const spot=new THREE.SpotLight(0xfff6ea,2.6,9,0.62,0.55,1); spot.position.set(0,3.3,-16.6); spot.target.position.copy(W(0,18.7)); spot.castShadow=true; spot.shadow.mapSize.set(TV_MODE?512:1024,TV_MODE?512:1024); spot.shadow.bias=-0.0004; scene.add(spot,spot.target);
 if(!LITE){ const r=new THREE.PointLight(0xff2a3a,2.4,10,2); r.position.set(0,2.4,-16.4); scene.add(r);
   const b=new THREE.PointLight(0x3a6bff,1.6,8,2); b.position.set(1.6,2.1,-16.4); scene.add(b);
@@ -514,7 +517,7 @@ function woodBoards(g,w,h,nb,sectionOf){
 }
 const laneTex=canvasTex(512,4096,(g,w,h)=>{
   const len=DECK_END, Y=d=>(1-d/len)*h, X=b=>w-(b-0.5)*w/39; // board 1 at the right edge
-  const maple={h:31,s:64,l:66}, pine={h:26,s:68,l:56};
+  const maple=CLEAN?{h:37,s:62,l:74}:{h:31,s:64,l:66}, pine=CLEAN?{h:34,s:60,l:68}:{h:26,s:68,l:56};
   woodBoards(g,w,h,39,v=>{ const d=(1-v)*len; return (d<4.9||d>DECK)?maple:pine; });
   g.fillStyle='#120a06';                                          // target arrows, center one farthest
   [5,10,15,20,25,30,35].forEach(b=>{ const off=Math.abs(b-20)/5, d=4.88-off*0.3, y=Y(d), x=X(b);
@@ -524,7 +527,7 @@ const laneTex=canvasTex(512,4096,(g,w,h)=>{
   g.fillStyle='rgba(30,15,8,.55)'; HOME.forEach(p=>{ g.beginPath(); g.arc(w/2+p.x/LANE_W*w,Y(p.d),5,0,7); g.fill(); });
   const grd=g.createLinearGradient(0,0,w,0); grd.addColorStop(0,'rgba(0,0,0,.22)'); grd.addColorStop(.5,'rgba(255,255,255,.05)'); grd.addColorStop(1,'rgba(0,0,0,.22)'); g.fillStyle=grd; g.fillRect(0,0,w,h);
 });
-const approachTex=canvasTex(512,1024,(g,w,h)=>{ woodBoards(g,w,h,39,()=>({h:29,s:58,l:52})); g.fillStyle='#120a06'; for(let i=0;i<5;i++){ g.beginPath(); g.arc(w/2+(i-2)*62,h*0.3,5,0,7); g.fill(); g.beginPath(); g.arc(w/2+(i-2)*62,h*0.7,5,0,7); g.fill(); } });
+const approachTex=canvasTex(512,1024,(g,w,h)=>{ woodBoards(g,w,h,39,()=>(CLEAN?{h:35,s:55,l:70}:{h:29,s:58,l:52})); g.fillStyle='#120a06'; for(let i=0;i<5;i++){ g.beginPath(); g.arc(w/2+(i-2)*62,h*0.3,5,0,7); g.fill(); g.beginPath(); g.arc(w/2+(i-2)*62,h*0.7,5,0,7); g.fill(); } });
 const brickMats={};
 function brickMat(rx,ry){
   const bw=64,bh=24, rows=[], W2=LITE?512:1024,H2=LITE?512:1024;
@@ -540,9 +543,9 @@ function brickMat(rx,ry){
 
 // glossy lanes: slightly see-through, with mirrored pins and ball underneath for reflections
 const laneMat=new THREE.MeshStandardMaterial({map:laneTex,roughness:0.13,metalness:0,envMapIntensity:0.9,transparent:true,opacity:0.84});
-const gutMat=new THREE.MeshStandardMaterial({color:0x07080d,roughness:0.22,metalness:0.75,side:THREE.DoubleSide});
+const gutMat=new THREE.MeshStandardMaterial({color:CLEAN?0x9aa6b8:0x07080d,roughness:0.22,metalness:0.75,side:THREE.DoubleSide});
 const capMat=new THREE.MeshStandardMaterial({color:0xb9bec7,roughness:0.3,metalness:0.6});
-const kickMat=new THREE.MeshStandardMaterial({color:0x07080b,roughness:0.22,metalness:.3});
+const kickMat=new THREE.MeshStandardMaterial({color:CLEAN?0x2f6fe0:0x07080b,roughness:0.22,metalness:.3});
 const darkMat=new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:1});
 const chrome=new THREE.MeshStandardMaterial({color:0xe8ecf2,roughness:.12,metalness:1});
 const ledBlue=new THREE.MeshBasicMaterial({color:new THREE.Color(0.35,0.6,2.2),toneMapped:false});
@@ -573,14 +576,13 @@ function buildLane(cx,withPins){
 }
 const sidePins=[];
 LANES.forEach(cx=>{ if(LITE&&Math.abs(cx)>3) return; buildLane(cx,cx!==0); });
-if(LITE) for(const sx of [-1,1]){ const f=new THREE.Mesh(new THREE.PlaneGeometry(2.6,DECK_END+6),new THREE.MeshBasicMaterial({color:0x0d0a09})); f.rotation.x=-Math.PI/2; f.position.set(sx*4.05,-0.01,-(DECK_END+6)/2+3); scene.add(f); }
-for(const parent of LITE?[scene]:[scene,mirror]){ const im=new THREE.InstancedMesh(pinGeo,pinMatBlue,sidePins.length), mtx=new THREE.Matrix4();
+for(const parent of LITE?[scene]:[scene,mirror]){ const im=new THREE.InstancedMesh(pinGeo,CLEAN?pinMat:pinMatBlue,sidePins.length), mtx=new THREE.Matrix4();
   sidePins.forEach(([x,z],i)=>{ mtx.makeTranslation(x,0,z); im.setMatrixAt(i,mtx); }); im.castShadow=parent===scene&&!LITE; parent.add(im); }
 for(const cx of LITE?[-2.79,-0.93,0.93,2.79]:[-4.65,-2.79,-0.93,0.93,2.79,4.65]){ const L=DECK_END+0.4; const cap=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.05,L),capMat); cap.position.set(cx,0.025,-L/2); scene.add(cap);
   for(const s of [-1,1]){ const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,L,10),chrome); rail.rotation.x=Math.PI/2; rail.position.set(cx+s*0.15,0.05,-L/2); scene.add(rail); } }
 { const ap=new THREE.Mesh(new THREE.PlaneGeometry(LANE_W*9.75,6),new THREE.MeshStandardMaterial({map:approachTex,roughness:.12,envMapIntensity:1})); approachTex.wrapS=approachTex.wrapT=THREE.RepeatWrapping; approachTex.repeat.set(9.75,1.2); approachTex.offset.x=0.625; ap.rotation.x=-Math.PI/2; ap.position.set(0,0.001,3); ap.receiveShadow=true; scene.add(ap);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(14,30),new THREE.MeshBasicMaterial({color:0x040303})); fl.rotation.x=-Math.PI/2; fl.position.set(0,-1.6,-10); scene.add(fl);
-  const back=new THREE.Mesh(new THREE.PlaneGeometry(12,1.4),darkMat); back.position.set(0,0.3,-(DECK_END+1.2)); scene.add(back); }
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(12,1.4),CLEAN?new THREE.MeshBasicMaterial({color:0x1c2a4a}):darkMat); back.position.set(0,0.3,-(DECK_END+1.2)); scene.add(back); }
 
 // back wall: brick, neon sign, TVs, lane numbers, blue strip over the pinsetters
 let tvLive=null;
@@ -607,7 +609,7 @@ function photoTex(seed){ return canvasTex(384,270,(g,w,h)=>{ const tone=['#c9a77
   const v=g.createRadialGradient(w/2,h/2,h*0.2,w/2,h/2,w*0.65); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(30,18,8,.6)'); g.fillStyle=v; g.fillRect(0,0,w,h);
   g.strokeStyle='#efe6d2'; g.lineWidth=12; g.strokeRect(0,0,w,h); }); }
 const basic=(map,extra)=>new THREE.MeshBasicMaterial(Object.assign({map,toneMapped:false,fog:false},extra||{}));
-{ const wall=new THREE.Mesh(new THREE.PlaneGeometry(16,4.4),brickMat(4,1.4)); wall.position.set(0,3.6,-17.6); scene.add(wall);
+if(!CLEAN){ const wall=new THREE.Mesh(new THREE.PlaneGeometry(16,4.4),brickMat(4,1.4)); wall.position.set(0,3.6,-17.6); scene.add(wall);
   const wainTex=canvasTex(256,128,(g,w,h)=>{ g.fillStyle='#0d0f1e'; g.fillRect(0,0,w,h); for(let x=0;x<w;x+=64){ g.fillStyle='#1a1d36'; g.fillRect(x+4,10,56,h-20); g.fillStyle='#070812'; g.fillRect(x+4,h-14,56,4); g.fillStyle='rgba(120,140,255,.12)'; g.fillRect(x+4,10,56,2); } });
   wainTex.wrapS=THREE.RepeatWrapping; wainTex.repeat.set(26,1);
   const wainMat=new THREE.MeshStandardMaterial({map:wainTex,roughness:.35,metalness:.2});
@@ -657,10 +659,10 @@ function buildSign(){
   if(signMesh){ signMesh.material.map.dispose(); signMesh.material.map=tex; signMesh.material.needsUpdate=true; return; }
   signMesh=new THREE.Mesh(new THREE.PlaneGeometry(6.2,2.48),basic(tex,{transparent:true,depthWrite:false,color:new THREE.Color(1.9,1.9,1.9)})); signMesh.position.set(0,2.85,-17.5); scene.add(signMesh);
 }
-buildSign(); if(document.fonts) Promise.all([document.fonts.load('290px Yellowtail'),document.fonts.load('800 104px Barlow')]).then(buildSign).catch(()=>{});
+if(!CLEAN){ buildSign(); if(document.fonts) Promise.all([document.fonts.load('290px Yellowtail'),document.fonts.load('800 104px Barlow')]).then(buildSign).catch(()=>{}); }
 
 // hanging lamps
-{ const shadeMat=new THREE.MeshStandardMaterial({color:0x1b1b1f,roughness:.4,metalness:.6,side:THREE.DoubleSide});
+if(!CLEAN){ const shadeMat=new THREE.MeshStandardMaterial({color:0x1b1b1f,roughness:.4,metalness:.6,side:THREE.DoubleSide});
   const bulbMat=new THREE.MeshBasicMaterial({color:new THREE.Color(3,2.5,1.7),toneMapped:false});
   const glowMat=new THREE.SpriteMaterial({map:canvasTex(128,128,(g,w,h)=>{ const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); r.addColorStop(0,'rgba(255,210,140,.9)'); r.addColorStop(.35,'rgba(255,170,80,.25)'); r.addColorStop(1,'rgba(255,150,60,0)'); g.fillStyle=r; g.fillRect(0,0,w,h); }),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});
   [[0,7.5],[-2.6,3],[2.6,3],[-1.9,12],[1.9,12]].forEach(([x,d])=>{
@@ -670,6 +672,38 @@ buildSign(); if(document.fonts) Promise.all([document.fonts.load('290px Yellowta
     const gl=new THREE.Sprite(glowMat); gl.scale.set(1.1,1.1,1); gl.position.set(x,y-0.12,-d); scene.add(gl);
     if(!LITE){ const l=new THREE.PointLight(0xffc27a,1.25,9,2); l.position.set(x,y-0.25,-d); scene.add(l); }
   }); }
+
+// clean, Wii-style room: bright walls, bold sign, light panels (cheap to draw, still crisp when blurry)
+if(CLEAN){
+  const lin=c=>new THREE.Color(c).convertSRGBToLinear();   // brand hex colors are sRGB
+  const lam=c=>new THREE.MeshLambertMaterial({color:lin(c)}), flat=c=>new THREE.MeshBasicMaterial({color:lin(c),fog:false,toneMapped:false});
+  const WX=2.97, LEN=26, Z0=-(LEN/2)+4;
+  for(const sx of [-1,1]){
+    const wall=new THREE.Mesh(new THREE.PlaneGeometry(LEN,4.8),lam(0xf4f0e8)); wall.rotation.y=-sx*Math.PI/2; wall.position.set(sx*WX,2.4,Z0); scene.add(wall);
+    const low=new THREE.Mesh(new THREE.PlaneGeometry(LEN,1.0),lam(0x2f6fe0)); low.rotation.y=-sx*Math.PI/2; low.position.set(sx*(WX-0.005),0.5,Z0); scene.add(low);
+    const red=new THREE.Mesh(new THREE.PlaneGeometry(LEN,0.16),flat(0xe23b3f)); red.rotation.y=-sx*Math.PI/2; red.position.set(sx*(WX-0.01),1.14,Z0); scene.add(red);
+    const wht=new THREE.Mesh(new THREE.PlaneGeometry(LEN,0.06),flat(0xffffff)); wht.rotation.y=-sx*Math.PI/2; wht.position.set(sx*(WX-0.01),1.3,Z0); scene.add(wht);
+    const icon=canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#ffffff'; g.beginPath(); g.arc(w/2,h/2,120,0,7); g.fill(); g.lineWidth=10; g.strokeStyle='#2f6fe0'; g.stroke();
+      g.fillStyle='#fdfdfd'; g.strokeStyle='#c9d2e0'; g.lineWidth=4; pinPath(g,w/2-26,h/2+86,0.95); g.fill(); g.stroke(); g.fillStyle='#e23b3f'; g.fillRect(w/2-35,h/2-16,18,5);
+      g.fillStyle='#2f6fe0'; g.beginPath(); g.arc(w/2+42,h/2+40,44,0,7); g.fill(); g.fillStyle='#173a8a'; [[30,24],[52,22],[44,42]].forEach(([x,y])=>{ g.beginPath(); g.arc(w/2+x,h/2+y,6,0,7); g.fill(); }); });
+    [6,11,15.5].forEach(d=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.0),new THREE.MeshBasicMaterial({map:icon,transparent:true,fog:false})); m.rotation.y=-sx*Math.PI/2; m.position.set(sx*(WX-0.02),2.35,-d); scene.add(m); });
+  }
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(WX*2,LEN),flat(0xe4edf6)); ceil.rotation.x=Math.PI/2; ceil.position.set(0,4.8,Z0); scene.add(ceil);
+  const panel=new THREE.CircleGeometry(0.42,24), pm=flat(0xffffff); const rim=new THREE.RingGeometry(0.42,0.5,24), rm=flat(0xc5d3e3);
+  for(let d=-1;d<=15;d+=4) for(const x of [-1.86,0,1.86]){ const c=new THREE.Mesh(panel,pm); c.rotation.x=Math.PI/2; c.position.set(x,4.79,-d); scene.add(c); const r=new THREE.Mesh(rim,rm); r.rotation.x=Math.PI/2; r.position.set(x,4.791,-d); scene.add(r); }
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(WX*2,3.5),lam(0xf4f0e8)); back.position.set(0,3.1,-17.6); scene.add(back);
+  const drawSign=(g,w,h)=>{ const r=60; g.fillStyle='#e23b3f'; g.beginPath(); g.moveTo(r,0); g.arcTo(w,0,w,h,r); g.arcTo(w,h,0,h,r); g.arcTo(0,h,0,0,r); g.arcTo(0,0,w,0,r); g.fill();
+    g.fillStyle='#ffffff'; g.fillRect(24,h-58,w-48,10); g.textAlign='center'; g.textBaseline='middle'; g.font='150px "Bowlby One SC", Impact, sans-serif'; g.fillStyle='#ffffff'; g.fillText('GRINDTIME',w/2,h/2-24);
+    g.font='800 52px Barlow, Arial, sans-serif'; g.fillStyle='#ffe3e5'; g.fillText('B O W L I N G',w/2,h-104); };
+  const sign=canvasTex(1024,360,drawSign);
+  const sm=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.2),new THREE.MeshBasicMaterial({map:sign,transparent:true,fog:false})); sm.position.set(0,2.75,-17.55); scene.add(sm);
+  if(document.fonts) Promise.all([document.fonts.load('150px "Bowlby One SC"'),document.fonts.load('800 52px Barlow')]).then(()=>{ sm.material.map=canvasTex(1024,360,drawSign); sm.material.needsUpdate=true; }).catch(()=>{});
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(WX*2,0.4,0.3),lam(0xffffff)); bar.position.set(0,1.24,-17.35); scene.add(bar);
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(WX*2,0.05,0.31),flat(0x2f6fe0)); stripe.position.set(0,1.06,-17.35); scene.add(stripe);
+  [[-1.86,'6'],[0,'7'],[1.86,'8']].forEach(([x,n])=>{ const t=canvasTex(128,128,(g,w,h)=>{ const me=n==='7'; g.fillStyle=me?'#e23b3f':'#2f6fe0'; g.beginPath(); g.arc(w/2,h/2,58,0,7); g.fill();
+      g.fillStyle='#fff'; g.font='800 84px Barlow, Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(n,w/2,h/2+4); });
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(0.32,0.32),new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false})); m.position.set(x,1.25,-17.19); scene.add(m); });
+}
 
 // game pins (+ their reflections)
 for(const p of pins){ const g=new THREE.Group(), m=new THREE.Mesh(pinGeo,pinMat); m.castShadow=true; g.add(m); p.mesh=g; scene.add(g);
