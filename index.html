@@ -90,7 +90,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
         <button class="go" id="startBtn">Start game</button>
         <button class="ghost" id="fsBtn">Full screen</button>
       </div>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse.</p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v5</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -333,7 +333,7 @@ function renderUp(){
   const b=P.frames[F].length+1, away=!P.local&&!(P.conn&&P.conn.open);
   $('#up').hidden=false;
   $('#up').innerHTML=`<b>${esc(P.name)}</b> Frame ${F+1} · Ball ${b}`;
-  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Flick upward with the mouse to bowl · arrow keys to aim':'On your phone: pull back, then swing or flick');
+  $('#hint').textContent=away?`Waiting for ${P.name} to reconnect… or flick up with the mouse`:(P.local?'Flick upward with the mouse to bowl · arrow keys to aim':'Phone: ◀ ▶ to move · pull back, then swing or flick');
 }
 let bannerT=0;
 function showBanner(t,s){ const b=$('#banner'); b.innerHTML=esc(t)+(s?`<small>${esc(s)}</small>`:''); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
