@@ -109,7 +109,8 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
         <button class="ghost" id="fsBtn">Full screen</button>
       </div>
       <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v9</span></p>
+      <button class="ghost" id="castTest" hidden style="min-height:40px;font-size:15px;margin-top:8px">Test: can my phone see the TV?</button>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v10</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -815,10 +816,14 @@ if(TV_MODE){
   const btn=$('#castBtn'), note=$('#castNote'); let castReady=false, castErr='';
   btn.hidden=false;
   const status=t=>{ note.textContent=t; };
+  // diagnostic: Google's own default Cast app works on every TV, so this separates Wi-Fi problems from app problems
+  if(window.PresentationRequest){ const tb=$('#castTest'); tb.hidden=false; tb.onclick=async()=>{
+    try{ const c=await new PresentationRequest(['cast:CC1AD845?clientId=grindtimetest']).start(); status('Test passed: your phone can reach the TV. GrindTime isn’t available on it yet.'); try{ c.terminate(); }catch(e){} }
+    catch(e){ status(e&&e.name==='NotAllowedError'?'Test: closed the picker (did the TV appear in the list?)':'Test failed: '+(e&&e.name||'error')); } }; }
   status('Cast: loading…');
   const goController=c=>{ location.href=c?'play.html?r='+c:'play.html?cast=1'; };
   window.__onGCastApiAvailable=(ok,err)=>{ try{
-    if(!ok){ castErr=String(err||'not available'); status('Cast: using backup launcher'); return; }
+    if(!ok){ castErr=String(err&&(err.code||err.description)||err||'not available'); status('Cast: using backup launcher ('+castErr+')'); return; }
     cast.framework.CastContext.getInstance().setOptions({receiverApplicationId:CAST_APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
     castReady=true; status('Cast: ready');
   }catch(e){ castErr=String(e&&e.message||e); status('Cast: using backup launcher'); } };
