@@ -112,7 +112,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
       </div>
       <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
       <button class="ghost" id="castTest" hidden style="min-height:40px;font-size:15px;margin-top:8px">Test: can my phone see the TV?</button>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v17</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v18</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -686,10 +686,6 @@ if(CLEAN){
     const low=new THREE.Mesh(new THREE.PlaneGeometry(LEN,1.0),new THREE.MeshLambertMaterial({map:wainWood})); low.rotation.y=-sx*Math.PI/2; low.position.set(sx*(WX-0.005),0.5,Z0); scene.add(low);
     const red=new THREE.Mesh(new THREE.PlaneGeometry(LEN,0.16),flat(0xe23b3f)); red.rotation.y=-sx*Math.PI/2; red.position.set(sx*(WX-0.01),1.14,Z0); scene.add(red);
     const wht=new THREE.Mesh(new THREE.PlaneGeometry(LEN,0.06),flat(0xf2b33d)); wht.rotation.y=-sx*Math.PI/2; wht.position.set(sx*(WX-0.01),1.3,Z0); scene.add(wht);
-    const icon=canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#ffffff'; g.beginPath(); g.arc(w/2,h/2,120,0,7); g.fill(); g.lineWidth=10; g.strokeStyle='#2f6fe0'; g.stroke();
-      g.fillStyle='#fdfdfd'; g.strokeStyle='#c9d2e0'; g.lineWidth=4; pinPath(g,w/2-26,h/2+86,0.95); g.fill(); g.stroke(); g.fillStyle='#e23b3f'; g.fillRect(w/2-35,h/2-16,18,5);
-      g.fillStyle='#2f6fe0'; g.beginPath(); g.arc(w/2+42,h/2+40,44,0,7); g.fill(); g.fillStyle='#173a8a'; [[30,24],[52,22],[44,42]].forEach(([x,y])=>{ g.beginPath(); g.arc(w/2+x,h/2+y,6,0,7); g.fill(); }); });
-    [4.5,9.5].forEach(d=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.0),new THREE.MeshBasicMaterial({map:icon,transparent:true,fog:false})); m.rotation.y=-sx*Math.PI/2; m.position.set(sx*(WX-0.02),2.35,-d); scene.add(m); });
   }
   const ceil=new THREE.Mesh(new THREE.PlaneGeometry(WX*2,LEN),flat(0x1c1820)); ceil.rotation.x=Math.PI/2; ceil.position.set(0,4.8,Z0); scene.add(ceil);
   const panel=new THREE.CircleGeometry(0.42,24), pm=flat(0xffe7b8); const rim=new THREE.RingGeometry(0.42,0.5,24), rm=flat(0x3a3340);
