@@ -110,7 +110,7 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
       </div>
       <p id="castNote" style="opacity:.55;font-size:14px;margin:10px 0 0;min-height:18px"></p>
       <button class="ghost" id="castTest" hidden style="min-height:40px;font-size:15px;margin-top:8px">Test: can my phone see the TV?</button>
-      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v11</span></p>
+      <p style="opacity:.7;font-size:16px;margin-top:16px">No phone handy? Start, then flick upward on the screen with your mouse. <span style="opacity:.6">v12</span></p>
     </div>
     <div class="card">
       <div id="qr"></div>
@@ -131,11 +131,13 @@ button:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
 <div id="hint"></div>
 <div id="banner" class="disp"></div>
 <div id="toasts"></div>
+<div id="dbg" style="position:fixed;left:10px;bottom:6px;font-size:12px;opacity:.45;z-index:6;pointer-events:none"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
@@ -464,7 +466,9 @@ const sfx=(()=>{
 /* ---------------- 3D scene */
 const canvas=$('#c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-let PR_MAX=LITE?1.5:Math.min(devicePixelRatio,2), pr=LITE?1:PR_MAX;
+let last=performance.now(), ftAvg=16.7, prT=performance.now()+4000;
+const DPR=devicePixelRatio||1;
+let PR_MAX=TV_MODE?Math.max(1.75,DPR*1.5):LITE?1.5:Math.min(DPR,2), PR_MIN=TV_MODE?Math.max(1,DPR):0.6, pr=TV_MODE?Math.max(1.25,DPR):LITE?1:PR_MAX;
 renderer.setPixelRatio(pr);
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
 renderer.shadowMap.enabled=!LITE; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -741,22 +745,28 @@ function updateCamera(dt){
   camPos.lerp(wantPos,k); camLook.lerp(wantLook,k);
   camera.position.copy(camPos); camera.lookAt(camLook);
 }
-let composer=null, bloom=null;
+let composer=null, bloom=null, fxaa=null;
+const HW_AA=!!(renderer.getContext().getContextAttributes()||{}).antialias;
+try{ if(LITE&&!HW_AA&&THREE.EffectComposer&&THREE.FXAAShader&&THREE.GammaCorrectionShader){   // no hardware smoothing: cheap FXAA pass instead
+  composer=new THREE.EffectComposer(renderer); composer.addPass(new THREE.RenderPass(scene,camera));
+  composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader)); fxaa=new THREE.ShaderPass(THREE.FXAAShader); composer.addPass(fxaa); } }catch(e){ composer=null; fxaa=null; }
 try{ if(!LITE&&THREE.EffectComposer&&THREE.UnrealBloomPass&&THREE.GammaCorrectionShader){
   const rt=renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget?new THREE.WebGLMultisampleRenderTarget(innerWidth,innerHeight,{format:THREE.RGBAFormat}):undefined;
   composer=new THREE.EffectComposer(renderer,rt); composer.addPass(new THREE.RenderPass(scene,camera));
   bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),1.05,0.6,0.86); composer.addPass(bloom);
   composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader)); } }catch(e){ composer=null; }
-function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); if(composer){ composer.setPixelRatio(pr); composer.setSize(w,h); } camera.aspect=w/h; camera.fov=w/h<1.3?60:48; camera.updateProjectionMatrix(); }
+function showDbg(){ const d=$('#dbg'); if(!d||!TV_MODE) return; const b=renderer.getDrawingBufferSize(new THREE.Vector2()); d.textContent=`${innerWidth}×${innerHeight} screen · drawing ${b.x}×${b.y} · ${Math.round(1000/ftAvg)} fps · ${HW_AA?'MSAA':fxaa?'FXAA':'no AA'}`; }
+function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); if(composer){ composer.setPixelRatio(pr); composer.setSize(w,h); } if(fxaa) fxaa.material.uniforms.resolution.value.set(1/(w*pr),1/(h*pr)); showDbg(); camera.aspect=w/h; camera.fov=w/h<1.3?60:48; camera.updateProjectionMatrix(); }
 addEventListener('resize',resize); resize();
 
-let last=performance.now(), ftAvg=16.7, prT=performance.now()+4000;
+
 function frame(now){
   requestAnimationFrame(frame);
   ftAvg=ftAvg*0.94+Math.min(100,now-last)*0.06;
   if(now-prT>2000){ prT=now; let np=pr;
-    if(ftAvg>21&&pr>0.6) np=Math.max(0.6,pr*0.85); else if(ftAvg<17.4&&pr<PR_MAX) np=Math.min(PR_MAX,pr*1.1);
-    if(Math.abs(np-pr)>0.01){ pr=np; renderer.setPixelRatio(pr); resize(); } }
+    const slow=TV_MODE?30:21, fast=TV_MODE?19:17.4;   // TV boxes often run nearer 30-50 fps; don't punish them for it
+    if(ftAvg>slow&&pr>PR_MIN) np=Math.max(PR_MIN,pr*0.88); else if(ftAvg<fast&&pr<PR_MAX) np=Math.min(PR_MAX,pr*1.1);
+    if(Math.abs(np-pr)>0.01){ pr=np; renderer.setPixelRatio(pr); resize(); } showDbg(); }
   const dt=Math.min(0.05,(now-last)/1000); last=now;
   if(phase==='rolling'){
     acc+=dt; let n=0; while(acc>=SUB&&n<60){ step(SUB); acc-=SUB; n++; }
